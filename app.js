@@ -41,6 +41,7 @@
   const ui = {
     tenseFilter: document.querySelector("#tense-filter"),
     tenseFilterControl: document.querySelector("#tense-filter-control"),
+    filters: document.querySelector(".filters"),
     translationDirection: document.querySelector("#translation-direction"),
     translationDirectionControl: document.querySelector("#translation-direction-control"),
     verbFilter: document.querySelector("#verb-filter"),
@@ -75,6 +76,12 @@
     studyCurriculumProgress: document.querySelector("#study-curriculum-progress"),
     studyCurriculumCopy: document.querySelector("#study-curriculum-copy"),
     studyHint: document.querySelector("#study-hint"),
+    examControls: document.querySelector("#exam-controls"),
+    examDescription: document.querySelector("#exam-description"),
+    examStart: document.querySelector("#exam-start"),
+    examRetry: document.querySelector("#exam-retry"),
+    examProgress: document.querySelector("#exam-progress"),
+    examProgressCopy: document.querySelector("#exam-progress-copy"),
     toast: document.querySelector("#toast"),
   };
 
@@ -109,6 +116,9 @@
     const savedStudy = saved.study && typeof saved.study === "object" && !Array.isArray(saved.study)
       ? saved.study
       : {};
+    const savedExam = saved.exam && typeof saved.exam === "object" && !Array.isArray(saved.exam)
+      ? saved.exam
+      : null;
     const todaysStudy = savedStudy.date === today ? savedStudy : null;
     const session = todaysStudy?.session;
     const validSession = session && Array.isArray(session.queue)
@@ -118,8 +128,17 @@
       && ["flashcard", "hinted", "unhinted", "retry"].includes(session.stage)
       ? session
       : null;
+    const validExam = savedExam && Array.isArray(savedExam.queue)
+      && savedExam.queue.every((key) => typeof key === "string")
+      && Number.isFinite(savedExam.total) && savedExam.total > 0
+      && Number.isFinite(savedExam.completed) && Number.isFinite(savedExam.correct)
+      && Array.isArray(savedExam.wrongKeys) && savedExam.wrongKeys.every((key) => typeof key === "string")
+      && (savedExam.pending == null || (typeof savedExam.pending.correct === "boolean" && typeof savedExam.pending.typed === "string"))
+      ? savedExam
+      : null;
     return {
       results: saved.results && typeof saved.results === "object" && !Array.isArray(saved.results) ? saved.results : {},
+      exam: validExam,
       study: {
         date: today,
         learned: Number.isFinite(todaysStudy?.learned) ? Math.max(todaysStudy.learned, 0) : 0,
@@ -301,12 +320,12 @@
     return selectQuestion(buildQuestions(pool));
   }
 
-  function buildQuestions(pool) {
+  function buildQuestions(pool, tenseFilter = ui.tenseFilter.value) {
     const candidates = [];
     for (const verb of pool) {
-      const availableTenses = ui.tenseFilter.value === "all"
+      const availableTenses = tenseFilter === "all"
         ? validTenses(verb)
-        : validTenses(verb).filter((tense) => tense.id === ui.tenseFilter.value);
+        : validTenses(verb).filter((tense) => tense.id === tenseFilter);
       for (const tense of availableTenses) {
         for (const person of validPersons(verb, tense.id)) {
           const answer = getForm(verb, tense.id, person);
@@ -317,6 +336,13 @@
       }
     }
     return candidates;
+  }
+
+  let fullExamQuestions;
+
+  function getFullExamQuestions() {
+    if (!fullExamQuestions) fullExamQuestions = buildQuestions(verbs, "all");
+    return fullExamQuestions;
   }
 
   function selectQuestion(candidates) {
@@ -551,6 +577,157 @@
     updateStudyProgress();
   }
 
+  function updateExamProgress() {
+    const exam = state.exam;
+    const questions = getFullExamQuestions();
+    const total = exam?.total || questions.length;
+    ui.examProgress.max = Math.max(total, 1);
+    ui.examProgress.value = exam?.completed || 0;
+    ui.examDescription.textContent = `Alle werkwoorden en beschikbare vormen uit de bundel · ${questions.length} vragen · geen hints.`;
+    if (exam) {
+      const label = exam.review ? "Foutenronde" : "Examen";
+      ui.examProgressCopy.textContent = exam.queue.length
+        ? `${label}: ${exam.completed}/${exam.total} · ${exam.correct} goed`
+        : `${label} afgerond: ${exam.correct}/${exam.total} goed`;
+      ui.examStart.textContent = exam.queue.length ? "Examen bezig" : "Opnieuw volledig examen";
+      ui.examStart.disabled = exam.queue.length > 0;
+      ui.examRetry.classList.toggle("is-hidden", exam.queue.length > 0 || exam.wrongKeys.length === 0);
+      ui.examRetry.textContent = `Oefen ${exam.wrongKeys.length} ${exam.wrongKeys.length === 1 ? "fout" : "fouten"} opnieuw`;
+    } else {
+      ui.examProgressCopy.textContent = `Volledig examen: ${questions.length} vragen klaar`;
+      ui.examStart.textContent = "Start volledig examen";
+      ui.examStart.disabled = false;
+      ui.examRetry.classList.add("is-hidden");
+    }
+  }
+
+  function startExam(review = false) {
+    const previous = state.exam;
+    const questionKeys = review
+      ? [...(previous?.wrongKeys || [])]
+      : shuffle(getFullExamQuestions().map((question) => question.key));
+    if (!questionKeys.length) {
+      showToast("Er staan geen examenvragen klaar.");
+      return;
+    }
+    state.exam = {
+      queue: questionKeys,
+      total: questionKeys.length,
+      completed: 0,
+      correct: 0,
+      wrongKeys: [],
+      pending: null,
+      review,
+      original: review
+        ? previous?.original || { total: previous.total, correct: previous.correct }
+        : null,
+    };
+    saveProgress();
+    renderQuestion();
+  }
+
+  function renderExamQuestion() {
+    const exam = state.exam;
+    const questions = getFullExamQuestions();
+    currentQuestion = exam?.queue.length
+      ? questions.find((question) => question.key === exam.queue[0])
+      : null;
+    if (exam?.queue.length && !currentQuestion) {
+      state.exam = null;
+      saveProgress();
+    }
+    const isComplete = Boolean(exam && exam.queue.length === 0);
+    graded = Boolean(exam?.pending);
+    revealed = false;
+    ui.subjectChip.classList.add("is-hidden");
+    ui.placeholder.classList.add("is-hidden");
+    ui.studyHint.classList.add("is-hidden");
+    ui.answerArea.classList.remove("is-study-typing");
+    ui.answerForm.classList.add("is-hidden");
+    ui.answerResult.classList.add("is-hidden");
+    ui.cardActions.classList.add("is-hidden");
+    ui.resultActions.classList.add("is-hidden");
+    ui.choiceList.classList.add("is-hidden");
+    ui.answerInput.value = "";
+    ui.answerInput.disabled = false;
+    ui.resultFeedback.textContent = "";
+    ui.resultFeedback.className = "result-feedback";
+
+    if (!currentQuestion) {
+      ui.promptVerb.textContent = isComplete ? "Examen afgerond" : "Volledig examen";
+      ui.promptMeaning.textContent = isComplete
+        ? "Je hebt de hele bundel doorlopen."
+        : "Toets jezelf op alle vervoegingen uit de bundel.";
+      ui.tenseName.textContent = isComplete ? "RESULTAAT" : "KLAAR VOOR DE TOETS";
+      ui.answerInstruction.textContent = "";
+      ui.placeholder.classList.remove("is-hidden");
+      if (isComplete) {
+        const percentage = Math.round((exam.correct / exam.total) * 100);
+        ui.placeholderText.textContent = exam.review
+          ? `Foutenronde: ${exam.correct} van ${exam.total} goed.`
+          : `Eerste poging: ${exam.correct} van ${exam.total} goed.`;
+        ui.answerResult.classList.remove("is-hidden");
+        ui.resultLabel.textContent = exam.review ? "FOUTENRONDE" : "EINDSCORE";
+        ui.resultForm.textContent = `${percentage}%`;
+        ui.resultFeedback.textContent = `${exam.correct}/${exam.total} goed · ${exam.wrongKeys.length} fout${exam.wrongKeys.length === 1 ? "" : "en"}.${
+          exam.review && exam.original
+            ? ` Eerste examen: ${exam.original.correct}/${exam.original.total} goed.`
+            : ""
+        }`;
+      } else {
+        ui.placeholderText.textContent = "Alle werkwoorden en vormen, één keer zonder hints. Aan het eind zie je je score en kun je fouten opnieuw maken.";
+      }
+      ui.sessionCaption.textContent = isComplete
+        ? "Je kunt de fout beantwoorde vormen meteen herkansen."
+        : "Een volledige toetsronde zonder hints of hulp.";
+      updateExamProgress();
+      return;
+    }
+
+    const { verb, tense, person } = currentQuestion;
+    ui.tenseName.textContent = tense.label.toLocaleUpperCase("fr");
+    ui.promptVerb.textContent = verb.infinitive;
+    ui.promptMeaning.textContent = verb.meaning;
+    ui.subjectChip.textContent = tense.id === "presentParticiple"
+      ? "en"
+      : tense.id === "pastParticiple"
+        ? "—"
+        : tense.id === "pastHistoric"
+          ? "il"
+          : verb.impersonal
+            ? "il"
+            : personLabels[person];
+    ui.subjectChip.classList.toggle("is-hidden", ["presentParticiple", "pastParticiple", "infinitive", "infinitivePast"].includes(tense.id));
+    ui.answerInstruction.textContent = tense.id === "imperative"
+      ? "Geef de opdracht"
+      : tense.id === "presentParticiple"
+        ? "Wat is het participe présent?"
+        : tense.id === "pastParticiple"
+          ? "Wat is het participe passé?"
+          : "Hoe vervoeg je dit?";
+    ui.sessionCaption.textContent = `${exam.review ? "Foutenronde" : "Vraag"} ${exam.completed + (exam.pending ? 0 : 1)} van ${exam.total} · ${exam.correct} goed`;
+    if (exam.pending) {
+      ui.answerResult.classList.remove("is-hidden");
+      ui.resultLabel.textContent = exam.pending.correct ? "GOED GEDAAN" : "JUISTE ANTWOORD";
+      ui.resultForm.textContent = displayAnswer(verb, tense.id, person, currentQuestion.answer);
+      ui.resultFeedback.textContent = exam.pending.correct
+        ? "Goed. Ga door naar de volgende vraag."
+        : `Jouw antwoord: ${exam.pending.typed}`;
+      ui.resultFeedback.className = `result-feedback ${exam.pending.correct ? "is-correct" : "is-wrong"}`;
+      ui.resultActions.classList.remove("is-hidden");
+      ui.againButton.classList.add("is-hidden");
+      ui.knewButton.classList.add("is-hidden");
+      ui.nextButton.textContent = exam.completed === exam.total ? "Bekijk resultaat" : "Volgende vraag";
+      ui.nextButton.setAttribute("aria-label", "Volgende examenvraag");
+    } else {
+      ui.answerForm.classList.remove("is-hidden");
+      ui.answerInput.placeholder = "Typ je antwoord zonder hints…";
+      ui.answerInputLabel.textContent = "Typ je antwoord zonder hints";
+      window.setTimeout(() => ui.answerInput.focus(), 0);
+    }
+    updateExamProgress();
+  }
+
   function setMode(newMode) {
     if (newMode === "learn" && state.study.session?.queue.length) {
       ui.tenseFilter.value = state.study.session.tenseFilter || "all";
@@ -562,7 +739,7 @@
       tab.classList.toggle("is-active", active);
       tab.setAttribute("aria-selected", String(active));
     });
-    ui.answerForm.classList.toggle("is-hidden", mode !== "type" && mode !== "translate");
+    ui.answerForm.classList.toggle("is-hidden", mode !== "type" && mode !== "translate" && mode !== "exam");
     ui.choiceList.classList.toggle("is-hidden", mode !== "choice");
     ui.placeholder.classList.toggle("is-hidden", mode !== "card");
     ui.cardActions.classList.toggle("is-hidden", mode !== "card");
@@ -571,7 +748,9 @@
     ui.tenseFilterControl.classList.toggle("is-hidden", mode === "translate");
     ui.translationDirectionControl.classList.toggle("is-hidden", mode !== "translate");
     ui.studyControls.classList.toggle("is-hidden", mode !== "learn");
-    document.querySelector("#shuffle-button").classList.toggle("is-hidden", mode === "learn");
+    ui.examControls.classList.toggle("is-hidden", mode !== "exam");
+    ui.filters.classList.toggle("is-hidden", mode === "exam");
+    document.querySelector("#shuffle-button").classList.toggle("is-hidden", mode === "learn" || mode === "exam");
     ui.sessionCaption.textContent = {
       card: "Haal het antwoord op en draai de kaart om.",
       type: "Typ de vervoeging uit je hoofd. Accenten zijn niet nodig.",
@@ -580,12 +759,18 @@
         ? "Vertaal de Nederlandse betekenis naar het Franse infinitief."
         : "Vertaal het Franse infinitief naar het Nederlands.",
       learn: "Leer elke kaart met ophalen, een letterhint en zelfstandig typen.",
+      exam: "Toets jezelf in één ronde op alle stof uit de bundel.",
     }[mode];
     if (mode === "type" || mode === "translate") window.setTimeout(() => ui.answerInput.focus(), 0);
     if (mode === "learn") updateStudyProgress();
+    if (mode === "exam") updateExamProgress();
   }
 
   function renderQuestion() {
+    if (mode === "exam") {
+      renderExamQuestion();
+      return;
+    }
     if (mode === "learn") {
       renderStudyQuestion();
       return;
@@ -712,7 +897,7 @@
     ui.cardActions.classList.add("is-hidden");
   }
 
-  function recordAnswer(correct) {
+  function recordAnswer(correct, persist = true) {
     if (graded || !currentQuestion) return;
     graded = true;
     const name = currentQuestion.verb.infinitive;
@@ -721,13 +906,17 @@
     result.wrong += correct ? 0 : 1;
     result.streak = correct ? result.streak + 1 : 0;
     state.results[name] = result;
-    saveProgress();
+    if (persist) saveProgress();
   }
 
   function gradeTypedAnswer() {
     if (!currentQuestion || graded) return;
     if (mode === "learn") {
       gradeStudyAnswer();
+      return;
+    }
+    if (mode === "exam") {
+      gradeExamAnswer();
       return;
     }
     const typed = ui.answerInput.value;
@@ -816,6 +1005,36 @@
     renderQuestion();
   }
 
+  function gradeExamAnswer() {
+    const exam = state.exam;
+    const typed = ui.answerInput.value.trim();
+    if (!typed) {
+      showToast("Typ eerst je antwoord.");
+      ui.answerInput.focus();
+      return;
+    }
+    if (!exam || !currentQuestion || exam.pending) return;
+    const feminine = feminineAnswer(currentQuestion.verb, currentQuestion.tense.id, currentQuestion.person, currentQuestion.answer);
+    const acceptedAnswers = currentQuestion.accepted || [currentQuestion.answer, feminine].filter(Boolean);
+    const correct = acceptedAnswers.some((answer) => normalize(typed) === normalize(answer));
+    recordAnswer(correct, false);
+    exam.completed += 1;
+    exam.pending = { correct, typed };
+    if (correct) exam.correct += 1;
+    else exam.wrongKeys.push(currentQuestion.key);
+    saveProgress();
+    renderQuestion();
+  }
+
+  function advanceExam() {
+    const exam = state.exam;
+    if (!exam?.pending) return;
+    exam.queue.shift();
+    exam.pending = null;
+    saveProgress();
+    renderQuestion();
+  }
+
   function submitChoice(button, correct) {
     if (graded || !currentQuestion) return;
     recordAnswer(correct);
@@ -860,6 +1079,8 @@
       renderQuestion();
     });
     ui.studyStart.addEventListener("click", startStudySession);
+    ui.examStart.addEventListener("click", () => startExam());
+    ui.examRetry.addEventListener("click", () => startExam(true));
     document.querySelector("#shuffle-button").addEventListener("click", () => {
       renderQuestion();
       showToast("Nieuwe kaart gekozen.");
@@ -879,6 +1100,7 @@
     });
     ui.nextButton.addEventListener("click", () => {
       if (mode === "learn") advanceStudyQueue();
+      else if (mode === "exam") advanceExam();
       else nextQuestion();
     });
     document.addEventListener("keydown", (event) => {
@@ -903,7 +1125,8 @@
   }
 
   function nextQuestion() {
-    renderQuestion();
+    if (mode === "exam") advanceExam();
+    else renderQuestion();
   }
 
   function init() {
