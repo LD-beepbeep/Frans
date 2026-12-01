@@ -39,7 +39,26 @@
               <button class="mode-tab" id="mode-translate" type="button" role="tab" aria-selected="false" data-mode="translate">
                 <svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h12M12 3l3 3-3 3M17 14H5m3-3-3 3 3 3"/></svg> Vertalen
               </button>
+              <button class="mode-tab" id="mode-learn" type="button" role="tab" aria-selected="false" data-mode="learn">
+                <svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H17v13H5.5A2.5 2.5 0 0 1 3 13.5zM3 5.5v8M7 7h6M7 10h6"/></svg> Leren
+              </button>
             </div>
+
+            <section id="study-controls" class="study-controls is-hidden" aria-label="Leersessie">
+              <label for="study-size">Kaarten vandaag</label>
+              <select id="study-size" aria-label="Aantal kaarten in de leersessie">
+                <option value="10">10 kaarten</option>
+                <option value="20" selected>20 kaarten</option>
+                <option value="50">50 kaarten</option>
+                <option value="100">100 kaarten</option>
+                <option value="all">Alles uit deze selectie</option>
+              </select>
+              <button id="study-start" class="study-start" type="button">Start leren</button>
+              <div class="study-progress">
+                <div class="study-progress-copy" id="study-progress-copy">Vandaag: 0 kaarten geleerd</div>
+                <progress id="study-progress" value="0" max="1" aria-label="Voortgang van de leersessie"></progress>
+              </div>
+            </section>
 
             <div class="filters">
               <label id="tense-filter-control">
@@ -92,6 +111,7 @@
                   <span class="result-form" id="result-form">suis</span>
                   <span class="result-feedback" id="result-feedback"></span>
                 </div>
+                <div class="study-hint is-hidden" id="study-hint" aria-live="polite"></div>
                 <form id="answer-form" class="typing-form is-hidden" autocomplete="off">
                   <label class="sr-only" id="answer-input-label" for="answer-input">Typ de Franse vervoeging</label>
                   <input id="answer-input" type="text" placeholder="Typ de vervoeging…" autocapitalize="none" spellcheck="false">
@@ -104,7 +124,7 @@
 
               <div class="card-actions" id="card-actions">
                 <button class="primary-button" id="reveal-button" type="button">Toon antwoord</button>
-                <span class="keyboard-hint"><kbd>spatie</kbd> toon antwoord</span>
+                <span class="keyboard-hint"><kbd>spatie</kbd> / <kbd>enter</kbd> toon / verder</span>
               </div>
               <div class="result-actions is-hidden" id="result-actions">
                 <button class="again-button" id="again-button" type="button">
