@@ -37,13 +37,6 @@
   const verbByName = new Map(verbs.map((verb) => [verb.infinitive, verb]));
   const mainVerbCount = 54;
   const storageKey = "verbe-study-v1";
-  const today = new Date().toLocaleDateString("sv-SE");
-  const tips = [
-    "Actief ophalen uit je geheugen werkt beter dan alleen herlezen. Denk eerst, draai de kaart daarna om.",
-    "Zeg het antwoord hardop. Door te spreken én te horen, leg je sterkere geheugensporen aan.",
-    "Verdeel je aandacht: oefen eerst de vorm, en controleer daarna pas de regel erachter.",
-    "Een fout is nuttige feedback. Herhaal een lastige vorm straks nog eens in plaats van alleen door te lezen.",
-  ];
 
   const ui = {
     tenseFilter: document.querySelector("#tense-filter"),
@@ -52,7 +45,6 @@
     translationDirectionControl: document.querySelector("#translation-direction-control"),
     verbFilter: document.querySelector("#verb-filter"),
     tenseName: document.querySelector("#tense-name"),
-    cardCount: document.querySelector("#card-count"),
     promptVerb: document.querySelector("#prompt-verb"),
     promptMeaning: document.querySelector("#prompt-meaning"),
     subjectChip: document.querySelector("#subject-chip"),
@@ -64,6 +56,7 @@
     resultForm: document.querySelector("#result-form"),
     resultFeedback: document.querySelector("#result-feedback"),
     answerForm: document.querySelector("#answer-form"),
+    answerInputLabel: document.querySelector("#answer-input-label"),
     answerInput: document.querySelector("#answer-input"),
     choiceList: document.querySelector("#choice-list"),
     cardActions: document.querySelector("#card-actions"),
@@ -73,34 +66,16 @@
     knewButton: document.querySelector("#knew-button"),
     nextButton: document.querySelector("#next-button"),
     sessionCaption: document.querySelector("#session-caption"),
-    goalLabel: document.querySelector("#goal-label"),
-    goalProgress: document.querySelector("#goal-progress"),
-    goalProgressFill: document.querySelector("#goal-progress-fill"),
-    todayCorrect: document.querySelector("#today-correct"),
-    todayTotal: document.querySelector("#today-total"),
-    comboCount: document.querySelector("#combo-count"),
-    comboBest: document.querySelector("#combo-best"),
-    streakCard: document.querySelector(".streak-card"),
-    learnedCount: document.querySelector("#learned-count"),
-    reviewCount: document.querySelector("#review-count"),
-    learnedFill: document.querySelector("#learned-fill"),
-    verbTotal: document.querySelector("#verb-total"),
-    verbList: document.querySelector("#verb-list"),
-    listToggle: document.querySelector("#list-toggle"),
     toast: document.querySelector("#toast"),
-    tipText: document.querySelector("#tip-text"),
   };
 
   let state = readProgress();
   let mode = "card";
-  let questionNumber = 0;
   let currentQuestion;
   let revealed = false;
   let graded = false;
   let lastQuestionKey = "";
   let toastTimer;
-  let soundEnabled = false;
-  let audioContext;
 
   function readProgress() {
     let saved = {};
@@ -111,16 +86,7 @@
       window.setTimeout(() => showToast("Je opgeslagen voortgang kon niet worden gelezen."), 0);
     }
     if (!saved || typeof saved !== "object" || Array.isArray(saved)) saved = {};
-    const sameDay = saved.day === today;
-    return {
-      day: today,
-      goal: Number.isInteger(saved.goal) && saved.goal >= 10 && saved.goal <= 100 ? saved.goal : 40,
-      todayTotal: sameDay && Number.isInteger(saved.todayTotal) ? saved.todayTotal : 0,
-      todayCorrect: sameDay && Number.isInteger(saved.todayCorrect) ? saved.todayCorrect : 0,
-      todayStreak: sameDay && Number.isInteger(saved.todayStreak) ? saved.todayStreak : 0,
-      bestStreak: Number.isInteger(saved.bestStreak) ? saved.bestStreak : 0,
-      results: saved.results && typeof saved.results === "object" && !Array.isArray(saved.results) ? saved.results : {},
-    };
+    return { results: saved.results && typeof saved.results === "object" && !Array.isArray(saved.results) ? saved.results : {} };
   }
 
   function saveProgress() {
@@ -275,7 +241,7 @@
       const direction = ui.translationDirection.value;
       const tense = {
         id: "translation",
-        label: direction === "nl-fr" ? "Vertaling · Nederlands → Frans" : "Vertaling · Frans → Nederlands",
+        label: direction === "nl-fr" ? "Vertaling · Nederlands naar Frans" : "Vertaling · Frans naar Nederlands",
       };
       return selectQuestion(pool.map((verb) => {
         const accepted = direction === "nl-fr" ? [verb.infinitive] : verb.meaning.split(/\s*;\s*/);
@@ -372,14 +338,13 @@
       choice: "Kies de juiste vervoeging uit vier opties.",
       translate: ui.translationDirection.value === "nl-fr"
         ? "Vertaal de Nederlandse betekenis naar het Franse infinitief."
-        : "Typ de Nederlandse betekenis van het Franse werkwoord.",
+        : "Vertaal het Franse infinitief naar het Nederlands.",
     }[mode];
     if (mode === "type" || mode === "translate") window.setTimeout(() => ui.answerInput.focus(), 0);
   }
 
   function renderQuestion() {
     currentQuestion = chooseQuestion();
-    questionNumber += 1;
     revealed = false;
     graded = false;
     if (!currentQuestion) {
@@ -387,7 +352,6 @@
       ui.promptVerb.textContent = selectedVerb?.infinitive || "Geen kaarten";
       ui.promptMeaning.textContent = "Kies een andere tijd of werkwoord.";
       ui.tenseName.textContent = "GEEN VORM BESCHIKBAAR";
-      ui.cardCount.textContent = "—";
       ui.subjectChip.classList.add("is-hidden");
       ui.answerInstruction.textContent = "Deze vorm bestaat niet";
       ui.placeholderText.textContent = "Deze tijd wordt niet gebruikt voor dit werkwoord. Kies een andere tijd of werkwoord.";
@@ -406,13 +370,12 @@
     const translating = mode === "translate";
     const direction = ui.translationDirection.value;
     ui.tenseName.textContent = tense.label.toLocaleUpperCase("fr");
-    ui.cardCount.textContent = `KAART ${String(questionNumber).padStart(2, "0")}`;
     ui.promptVerb.textContent = translating && direction === "nl-fr" ? verb.meaning : verb.infinitive;
     ui.promptMeaning.textContent = translating
       ? direction === "nl-fr" ? "Typ het Franse infinitief" : "Typ de Nederlandse betekenis"
       : verb.meaning;
     ui.subjectChip.textContent = translating
-      ? direction === "nl-fr" ? "NL → FR" : "FR → NL"
+      ? direction === "nl-fr" ? "NL naar FR" : "FR naar NL"
       : tense.id === "presentParticiple"
         ? "en"
         : tense.id === "pastParticiple"
@@ -429,6 +392,9 @@
     ui.answerInput.placeholder = translating
       ? direction === "nl-fr" ? "Typ het Franse infinitief…" : "Typ de Nederlandse vertaling…"
       : "Typ de vervoeging…";
+    ui.answerInputLabel.textContent = translating
+      ? direction === "nl-fr" ? "Typ het Franse infinitief" : "Typ de Nederlandse vertaling"
+      : "Typ de Franse vervoeging";
     ui.placeholder.classList.toggle("is-hidden", mode !== "card");
     ui.answerResult.classList.add("is-hidden");
     ui.resultFeedback.textContent = "";
@@ -438,7 +404,7 @@
     ui.resultActions.classList.add("is-hidden");
     ui.againButton.classList.remove("is-hidden");
     ui.knewButton.classList.remove("is-hidden");
-    ui.nextButton.textContent = "Volgende →";
+    ui.nextButton.textContent = "Volgende";
     ui.nextButton.setAttribute("aria-label", "Volgende kaart");
     ui.answerInput.value = "";
     ui.answerInput.disabled = false;
@@ -496,33 +462,7 @@
     result.wrong += correct ? 0 : 1;
     result.streak = correct ? result.streak + 1 : 0;
     state.results[name] = result;
-    state.todayTotal += 1;
-    state.todayStreak = correct ? state.todayStreak + 1 : 0;
-    state.bestStreak = Math.max(state.bestStreak, state.todayStreak);
-    if (correct) state.todayCorrect += 1;
     saveProgress();
-    updateProgress();
-    if (correct && [3, 5, 10].includes(state.todayStreak)) {
-      showToast(`${state.todayStreak} goed op rij! Lekker bezig.`);
-    }
-    if (soundEnabled) playFeedbackTone(correct);
-  }
-
-  function playFeedbackTone(correct) {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
-    audioContext ||= new AudioContextClass();
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.value = correct ? 660 : 240;
-    gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.08, audioContext.currentTime + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.17);
-    oscillator.connect(gain);
-    gain.connect(audioContext.destination);
-    oscillator.start();
-    oscillator.stop(audioContext.currentTime + 0.18);
   }
 
   function gradeTypedAnswer() {
@@ -546,7 +486,7 @@
     ui.resultActions.classList.remove("is-hidden");
     ui.againButton.classList.add("is-hidden");
     ui.knewButton.classList.add("is-hidden");
-    ui.nextButton.textContent = "Volgende →";
+    ui.nextButton.textContent = "Volgende";
     ui.nextButton.setAttribute("aria-label", "Volgende kaart");
   }
 
@@ -575,48 +515,6 @@
     ui.cardActions.classList.add("is-hidden");
   }
 
-  function updateProgress() {
-    const learned = verbs.slice(0, mainVerbCount).filter((verb) => (state.results[verb.infinitive]?.streak || 0) >= 2).length;
-    const goalPercent = Math.min(100, (state.todayTotal / state.goal) * 100);
-    ui.goalLabel.innerHTML = `${state.todayTotal} <span>/ ${state.goal} kaarten</span>`;
-    ui.goalProgress.setAttribute("aria-valuemax", String(state.goal));
-    ui.goalProgress.setAttribute("aria-valuenow", String(Math.min(state.todayTotal, state.goal)));
-    ui.goalProgressFill.style.width = `${goalPercent}%`;
-    ui.todayCorrect.textContent = state.todayCorrect;
-    ui.todayTotal.textContent = state.todayTotal;
-    ui.comboCount.textContent = state.todayStreak;
-    ui.comboBest.textContent = `beste: ${state.bestStreak}`;
-    ui.streakCard.classList.toggle("has-combo", state.todayStreak >= 3);
-    ui.learnedCount.textContent = learned;
-    ui.reviewCount.textContent = mainVerbCount - learned;
-    ui.learnedFill.style.width = `${(learned / mainVerbCount) * 100}%`;
-    ui.verbTotal.textContent = mainVerbCount;
-    renderVerbList();
-  }
-
-  function renderVerbList() {
-    ui.verbList.replaceChildren();
-    verbs.slice(0, mainVerbCount).forEach((verb) => {
-      const learned = (state.results[verb.infinitive]?.streak || 0) >= 2;
-      const row = document.createElement("div");
-      row.className = "verb-item";
-      const text = document.createElement("div");
-      text.className = "verb-item-text";
-      const name = document.createElement("div");
-      name.className = "verb-item-name";
-      name.textContent = verb.infinitive;
-      const meaning = document.createElement("div");
-      meaning.className = "verb-item-meaning";
-      meaning.textContent = verb.meaning;
-      const stateDot = document.createElement("span");
-      stateDot.className = `verb-item-state${learned ? " is-learned" : ""}`;
-      stateDot.setAttribute("aria-label", learned ? "paraat" : "te oefenen");
-      text.append(name, meaning);
-      row.append(text, stateDot);
-      ui.verbList.append(row);
-    });
-  }
-
   function addEventListeners() {
     document.querySelectorAll(".mode-tab").forEach((tab) => tab.addEventListener("click", () => {
       setMode(tab.dataset.mode);
@@ -625,11 +523,7 @@
     ui.tenseFilter.addEventListener("change", renderQuestion);
     ui.verbFilter.addEventListener("change", renderQuestion);
     ui.translationDirection.addEventListener("change", () => {
-      if (mode === "translate") {
-        ui.sessionCaption.textContent = ui.translationDirection.value === "nl-fr"
-          ? "Vertaal de Nederlandse betekenis naar het Franse infinitief."
-          : "Typ de Nederlandse betekenis van het Franse werkwoord.";
-      }
+      if (mode === "translate") setMode(mode);
       renderQuestion();
     });
     document.querySelector("#shuffle-button").addEventListener("click", () => {
@@ -650,41 +544,6 @@
       nextQuestion();
     });
     ui.nextButton.addEventListener("click", nextQuestion);
-    ui.listToggle.addEventListener("click", () => {
-      const expanded = ui.listToggle.getAttribute("aria-expanded") === "true";
-      ui.listToggle.setAttribute("aria-expanded", String(!expanded));
-      ui.listToggle.setAttribute("aria-label", expanded ? "Toon werkwoordenlijst" : "Verberg werkwoordenlijst");
-      ui.verbList.classList.toggle("is-hidden", expanded);
-    });
-    document.querySelector("#goal-button").addEventListener("click", () => {
-      const input = window.prompt("Hoeveel kaarten wil je vandaag oefenen? Kies een getal tussen 10 en 100.", String(state.goal));
-      if (input === null) return;
-      const goal = Number(input);
-      if (!Number.isInteger(goal) || goal < 10 || goal > 100) {
-        showToast("Kies een heel getal tussen 10 en 100.");
-        return;
-      }
-      state.goal = goal;
-      saveProgress();
-      updateProgress();
-    });
-    document.querySelector("#reset-button").addEventListener("click", () => {
-      if (!window.confirm("Weet je zeker dat je alle opgeslagen voortgang wilt wissen?")) return;
-      state = { day: today, goal: 40, todayTotal: 0, todayCorrect: 0, todayStreak: 0, bestStreak: 0, results: {} };
-      saveProgress();
-      updateProgress();
-      questionNumber = 0;
-      renderQuestion();
-      showToast("Je voortgang is gewist.");
-    });
-    document.querySelector("#sound-toggle").addEventListener("click", (event) => {
-      soundEnabled = !soundEnabled;
-      event.currentTarget.classList.toggle("is-on", soundEnabled);
-      event.currentTarget.setAttribute("aria-pressed", String(soundEnabled));
-      event.currentTarget.setAttribute("aria-label", soundEnabled ? "Geluid uitzetten" : "Geluid aanzetten");
-      event.currentTarget.title = soundEnabled ? "Geluid uitzetten" : "Geluid aanzetten";
-      showToast(soundEnabled ? "Subtiele feedbackgeluiden staan aan." : "Feedbackgeluiden staan uit.");
-    });
     document.addEventListener("keydown", (event) => {
       const focused = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName);
       if (event.code === "Space" && !focused && mode === "card" && !revealed) {
@@ -705,9 +564,6 @@
       throw new Error("De werkwoordenlijst kon niet worden geladen.");
     }
     initFilters();
-    ui.tipText.textContent = tips[new Date().getDay() % tips.length];
-    ui.verbList.classList.add("is-hidden");
-    updateProgress();
     addEventListeners();
     renderQuestion();
     setMode("card");
