@@ -72,6 +72,8 @@
     studyStart: document.querySelector("#study-start"),
     studyProgress: document.querySelector("#study-progress"),
     studyProgressCopy: document.querySelector("#study-progress-copy"),
+    studyCurriculumProgress: document.querySelector("#study-curriculum-progress"),
+    studyCurriculumCopy: document.querySelector("#study-curriculum-copy"),
     studyHint: document.querySelector("#study-hint"),
     toast: document.querySelector("#toast"),
   };
@@ -84,9 +86,14 @@
   let lastQuestionKey = "";
   let toastTimer;
 
-  function localDateKey() {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  function localDateKey(date = new Date()) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  }
+
+  function dateAfterDays(days) {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    return localDateKey(date);
   }
 
   function readProgress() {
@@ -99,8 +106,11 @@
     }
     if (!saved || typeof saved !== "object" || Array.isArray(saved)) saved = {};
     const today = localDateKey();
-    const savedStudy = saved.study && saved.study.date === today ? saved.study : null;
-    const session = savedStudy?.session;
+    const savedStudy = saved.study && typeof saved.study === "object" && !Array.isArray(saved.study)
+      ? saved.study
+      : {};
+    const todaysStudy = savedStudy.date === today ? savedStudy : null;
+    const session = todaysStudy?.session;
     const validSession = session && Array.isArray(session.queue)
       && session.queue.every((key) => typeof key === "string")
       && Number.isFinite(session.total) && session.total > 0
@@ -112,8 +122,11 @@
       results: saved.results && typeof saved.results === "object" && !Array.isArray(saved.results) ? saved.results : {},
       study: {
         date: today,
-        learned: Number.isFinite(savedStudy?.learned) ? Math.max(savedStudy.learned, 0) : 0,
+        learned: Number.isFinite(todaysStudy?.learned) ? Math.max(todaysStudy.learned, 0) : 0,
         session: validSession,
+        mastery: savedStudy.mastery && typeof savedStudy.mastery === "object" && !Array.isArray(savedStudy.mastery)
+          ? savedStudy.mastery
+          : {},
       },
     };
   }
@@ -354,17 +367,36 @@
     const session = state.study.session;
     const completed = session?.completed || 0;
     const total = session?.total || 0;
+    const questions = buildQuestions(verbPool());
+    const mastered = questions.filter((question) => state.study.mastery[question.key]?.seen).length;
+    const due = questions.filter((question) => {
+      const progress = state.study.mastery[question.key];
+      return progress?.dueAt && progress.dueAt <= localDateKey();
+    }).length;
     ui.studyProgress.max = Math.max(total, 1);
     ui.studyProgress.value = completed;
+    ui.studyCurriculumProgress.max = Math.max(questions.length, 1);
+    ui.studyCurriculumProgress.value = mastered;
+    ui.studyCurriculumCopy.textContent = questions.length
+      ? `Leerroute: ${mastered}/${questions.length} ${questions.length === 1 ? "kaart" : "kaarten"} minstens één keer zonder hint goed · ${due} klaar om te herhalen`
+      : "Leerroute: geen kaarten in deze selectie";
     if (session && total > 0) {
       ui.studyProgressCopy.textContent = `Sessie: ${completed}/${total} ${total === 1 ? "kaart" : "kaarten"} · vandaag ${state.study.learned} geleerd`;
       ui.studyStart.textContent = session.queue.length ? "Sessie actief" : "Opnieuw leren";
       ui.studyStart.disabled = session.queue.length > 0;
     } else {
       ui.studyProgressCopy.textContent = `Vandaag: ${state.study.learned} ${state.study.learned === 1 ? "kaart" : "kaarten"} geleerd`;
-      ui.studyStart.textContent = "Start leren";
+      ui.studyStart.textContent = "Start leersessie";
       ui.studyStart.disabled = false;
     }
+  }
+
+  function shuffle(items) {
+    for (let index = items.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(Math.random() * (index + 1));
+      [items[index], items[swapIndex]] = [items[swapIndex], items[index]];
+    }
+    return items;
   }
 
   function startStudySession() {
@@ -373,12 +405,20 @@
       showToast("Geen kaarten gevonden voor deze selectie.");
       return;
     }
-    for (let index = candidates.length - 1; index > 0; index -= 1) {
-      const swapIndex = Math.floor(Math.random() * (index + 1));
-      [candidates[index], candidates[swapIndex]] = [candidates[swapIndex], candidates[index]];
-    }
+    const priorityGroups = [[], [], [], []];
+    candidates.forEach((question) => {
+      const progress = state.study.mastery[question.key];
+      const due = progress?.dueAt && progress.dueAt <= localDateKey();
+      const priority = due && progress.wrong > 0
+        ? 0
+        : due
+          ? 1
+          : !progress?.seen ? 2 : 3;
+      priorityGroups[priority].push(question);
+    });
+    const prioritized = priorityGroups.flatMap(shuffle);
     const requested = ui.studySize.value === "all" ? candidates.length : Number(ui.studySize.value);
-    const selected = candidates.slice(0, Math.min(requested, candidates.length));
+    const selected = prioritized.slice(0, Math.min(requested, candidates.length));
     state.study.session = {
       queue: selected.map((question) => question.key),
       total: selected.length,
@@ -728,6 +768,27 @@
     const correct = [currentQuestion.answer, feminine].filter(Boolean)
       .some((answer) => normalize(typed) === normalize(answer));
     recordAnswer(correct);
+    if (!correct || stage === "unhinted") {
+      const savedMastery = state.study.mastery[currentQuestion.key];
+      const mastery = savedMastery && typeof savedMastery === "object" && !Array.isArray(savedMastery)
+        ? savedMastery
+        : {};
+      mastery.correct = Number.isFinite(mastery.correct) ? mastery.correct : 0;
+      mastery.wrong = Number.isFinite(mastery.wrong) ? mastery.wrong : 0;
+      mastery.streak = Number.isFinite(mastery.streak) ? mastery.streak : 0;
+      if (!correct) {
+        mastery.wrong += 1;
+        mastery.streak = 0;
+        mastery.dueAt = localDateKey();
+      } else {
+        mastery.correct += 1;
+        mastery.streak += 1;
+        mastery.seen = true;
+        const intervals = [1, 3, 7, 14, 30];
+        mastery.dueAt = dateAfterDays(intervals[Math.min(mastery.streak - 1, intervals.length - 1)]);
+      }
+      state.study.mastery[currentQuestion.key] = mastery;
+    }
     if (!correct) {
       session.stage = "retry";
       session.lastStage = stage;

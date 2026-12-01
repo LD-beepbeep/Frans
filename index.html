@@ -45,18 +45,21 @@
             </div>
 
             <section id="study-controls" class="study-controls is-hidden" aria-label="Leersessie">
-              <label for="study-size">Kaarten vandaag</label>
+              <label for="study-size">Kaarten per sessie</label>
               <select id="study-size" aria-label="Aantal kaarten in de leersessie">
                 <option value="10">10 kaarten</option>
-                <option value="20" selected>20 kaarten</option>
-                <option value="50">50 kaarten</option>
+                <option value="20">20 kaarten</option>
+                <option value="50" selected>50 kaarten</option>
                 <option value="100">100 kaarten</option>
                 <option value="all">Alles uit deze selectie</option>
               </select>
-              <button id="study-start" class="study-start" type="button">Start leren</button>
+              <button id="study-start" class="study-start" type="button">Start leersessie</button>
               <div class="study-progress">
                 <div class="study-progress-copy" id="study-progress-copy">Vandaag: 0 kaarten geleerd</div>
                 <progress id="study-progress" value="0" max="1" aria-label="Voortgang van de leersessie"></progress>
+                <div class="study-curriculum-copy" id="study-curriculum-copy">Leerroute: 0 kaarten beheerst</div>
+                <progress id="study-curriculum-progress" value="0" max="1" aria-label="Voortgang van de leerroute"></progress>
+                <p class="study-note">Nieuwe en fout beantwoorde kaarten komen eerst; goed geleerde kaarten keren terug wanneer herhaling nodig is.</p>
               </div>
             </section>
 
