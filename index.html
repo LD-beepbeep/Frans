@@ -13,57 +13,31 @@
   </head>
   <body>
     <div class="app-shell">
-      <header class="topbar">
-        <a class="brand" href="#" aria-label="Verbe startpagina">
-          <span class="brand-mark">V</span>
-          <span>verbe<span class="brand-period">.</span></span>
-        </a>
-        <div class="topbar-note"><span class="status-dot"></span> Jouw Franse oefenruimte</div>
-        <button class="icon-button" id="sound-toggle" type="button" aria-pressed="false" aria-label="Geluid aanzetten" title="Geluid aanzetten">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
-        </button>
-      </header>
-
       <main>
-        <section class="intro" aria-labelledby="page-title">
-          <div class="eyebrow"><span class="eyebrow-line"></span> KLEINE STAPPEN, GROOT RESULTAAT</div>
-          <div class="intro-row">
-            <div>
-              <h1 id="page-title">Frans, <span>paraat.</span></h1>
-              <p>54 werkwoorden. Alle tijden die je moet kennen.</p>
-            </div>
-            <div class="daily-badge">
-              <span class="daily-badge-icon" aria-hidden="true">✦</span>
-              <span><strong>Dagfocus</strong><small>Alles onthouden, één kaart tegelijk</small></span>
-            </div>
-          </div>
-        </section>
-
         <section class="workspace" aria-label="Oefenruimte">
           <div class="practice-column">
             <div class="practice-heading">
               <div>
-                <h2>Oefenen</h2>
+                <h1>Oefenen</h1>
                 <p id="session-caption">Je volgende kaart staat klaar.</p>
               </div>
-              <button class="text-button" id="shuffle-button" type="button" title="Kies een andere kaart">
+              <button class="icon-button" id="shuffle-button" type="button" aria-label="Andere oefening" title="Andere oefening">
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15 4h2v2M17 4l-4 4M3 6h2c4 0 6 8 10 8h2M15 12h2v2M17 12l-4 4M3 14h2c1.4 0 2.6-.9 3.6-2"/></svg>
-                Schud kaarten
               </button>
             </div>
 
             <div class="mode-switch" role="tablist" aria-label="Kies oefenmethode">
               <button class="mode-tab is-active" id="mode-card" type="button" role="tab" aria-selected="true" data-mode="card">
-                <span class="mode-icon">◫</span> Kaarten
+                <svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="2"/><path d="M7 6h6M7 9h6"/></svg> Kaarten
               </button>
               <button class="mode-tab" id="mode-type" type="button" role="tab" aria-selected="false" data-mode="type">
-                <span class="mode-icon">⌨</span> Typen
+                <svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="M5.5 7h.01M8 7h.01M10.5 7h.01M13 7h.01M15.5 7h.01M5.5 10h.01M8 10h.01M10.5 10h.01M13 10h.01M7 13h6"/></svg> Typen
               </button>
               <button class="mode-tab" id="mode-choice" type="button" role="tab" aria-selected="false" data-mode="choice">
-                <span class="mode-icon">☷</span> Quiz
+                <svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m4 5 1.5 1.5L8 4M10 5h6M4 11l1.5 1.5L8 10M10 11h6M4 17l1.5 1.5L8 16M10 17h6"/></svg> Quiz
               </button>
               <button class="mode-tab" id="mode-translate" type="button" role="tab" aria-selected="false" data-mode="translate">
-                <span class="mode-icon">⇄</span> Vertaal
+                <svg class="mode-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h12M12 3l3 3-3 3M17 14H5m3-3-3 3 3 3"/></svg> Vertalen
               </button>
             </div>
 
@@ -77,8 +51,8 @@
               <label id="translation-direction-control" class="is-hidden">
                 <span>RICHTING</span>
                 <select id="translation-direction" aria-label="Kies de vertaalrichting">
-                  <option value="nl-fr">Nederlands → Frans</option>
-                  <option value="fr-nl">Frans → Nederlands</option>
+                <option value="nl-fr">Nederlands naar Frans</option>
+                <option value="fr-nl">Frans naar Nederlands</option>
                 </select>
               </label>
               <span class="filter-divider" aria-hidden="true"></span>
@@ -96,7 +70,6 @@
             <article class="question-card" aria-live="polite">
               <div class="card-topline">
                 <div class="tense-label"><span class="tense-dot"></span><span id="tense-name">INDICATIF · PRÉSENT</span></div>
-                <span class="card-count" id="card-count">KAART 01</span>
               </div>
 
               <div class="prompt-area">
@@ -112,7 +85,6 @@
 
               <div id="answer-area" class="answer-area">
                 <div class="answer-placeholder" id="answer-placeholder">
-                  <span class="placeholder-sparkle">✳</span>
                   <span id="placeholder-text">Neem even de tijd om het antwoord op te halen.</span>
                 </div>
                 <div class="answer-result is-hidden" id="answer-result">
@@ -121,7 +93,7 @@
                   <span class="result-feedback" id="result-feedback"></span>
                 </div>
                 <form id="answer-form" class="typing-form is-hidden" autocomplete="off">
-                  <label class="sr-only" for="answer-input">Typ de Franse vervoeging</label>
+                  <label class="sr-only" id="answer-input-label" for="answer-input">Typ de Franse vervoeging</label>
                   <input id="answer-input" type="text" placeholder="Typ de vervoeging…" autocapitalize="none" spellcheck="false">
                   <button type="submit" class="submit-button" aria-label="Controleer antwoord">
                     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg>
@@ -131,58 +103,24 @@
               </div>
 
               <div class="card-actions" id="card-actions">
-                <button class="primary-button" id="reveal-button" type="button">Toon antwoord <span aria-hidden="true">↗</span></button>
+                <button class="primary-button" id="reveal-button" type="button">Toon antwoord</button>
                 <span class="keyboard-hint"><kbd>spatie</kbd> toon antwoord</span>
               </div>
               <div class="result-actions is-hidden" id="result-actions">
-                <button class="again-button" id="again-button" type="button"><span aria-hidden="true">↺</span> Nog eens</button>
-                <button class="knew-button" id="knew-button" type="button">Ik wist ’m <span aria-hidden="true">✓</span></button>
-                <button class="next-button" id="next-button" type="button" aria-label="Volgende kaart">Volgende <span aria-hidden="true">→</span></button>
+                <button class="again-button" id="again-button" type="button">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8a6 6 0 1 1 1 6M4 4v4h4"/></svg>
+                  Nog eens
+                </button>
+                <button class="knew-button" id="knew-button" type="button">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg>
+                  Ik wist ’m
+                </button>
+                <button class="next-button" id="next-button" type="button" aria-label="Volgende kaart">Volgende</button>
               </div>
             </article>
-
-            <div class="session-progress">
-              <div class="progress-label"><span>JOUW DAGDOEL</span><strong id="goal-label">0 <span>/ 40 kaarten</span></strong></div>
-              <div class="progress-track" role="progressbar" aria-label="Voortgang dagdoel" aria-valuemin="0" aria-valuemax="40" aria-valuenow="0" id="goal-progress"><span id="goal-progress-fill"></span></div>
-              <div class="progress-footer">
-                <span><span class="progress-dot"></span> <strong id="today-correct">0</strong> goed vandaag</span>
-                <button class="goal-button" id="goal-button" type="button">Doel aanpassen</button>
-              </div>
-            </div>
           </div>
-
-          <aside class="side-column" aria-label="Voortgang en tips">
-            <section class="streak-card">
-              <div class="streak-heading"><span>VANDAAG</span><span class="streak-icon" aria-hidden="true">✦</span></div>
-              <div class="streak-count"><strong id="today-total">0</strong><span>kaarten<br>geoefend</span></div>
-              <div class="streak-bottom">
-                <span><span class="streak-emoji" aria-hidden="true">✦</span> <strong id="combo-count">0</strong> goed op rij</span>
-                <span id="combo-best" class="combo-best">beste: 0</span>
-              </div>
-            </section>
-
-            <section class="list-card">
-              <div class="list-heading">
-                <div><h3>Jouw lijst</h3><span><strong id="verb-total">54</strong> werkwoorden</span></div>
-                <button class="small-icon-button" id="list-toggle" type="button" aria-expanded="false" aria-label="Toon werkwoordenlijst" title="Toon werkwoordenlijst">
-                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg>
-                </button>
-              </div>
-              <div class="list-summary">
-                <div class="mini-progress"><span id="learned-fill"></span></div>
-                <div class="list-stats"><span><i class="legend-dot learned"></i><strong id="learned-count">0</strong> paraat</span><span><i class="legend-dot review"></i><strong id="review-count">54</strong> te oefenen</span></div>
-              </div>
-              <div id="verb-list" class="verb-list is-hidden"></div>
-            </section>
-
-            <section class="tip-card">
-              <div class="tip-icon" aria-hidden="true">✳</div>
-              <div><span class="tip-label">SNELLE TIP</span><p id="tip-text">Actief ophalen uit je geheugen werkt beter dan alleen herlezen. Denk eerst, draai de kaart daarna om.</p></div>
-            </section>
-          </aside>
         </section>
       </main>
-      <footer class="footer"><span>Gemaakt voor jouw Franse flow.</span><button id="reset-button" type="button">Voortgang wissen</button></footer>
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </body>
